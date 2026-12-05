@@ -1,0 +1,52 @@
+@startuml
+title Переходное состояние через 3 месяца — CDC-контур аналитики
+
+skinparam componentStyle rectangle
+
+actor "Клиент" as client
+actor "Курьер" as courier
+
+package "Легаси (изменения запрещены)" #LightGray {
+  [Фронт-офис\n(Web/Mobile)] as fe
+  [Middleware\nFastAPI] as gw
+  [Бэк-офис монолит\n(Заказы, Warehouse,\nДоставка, Финансы)] as mono
+}
+
+database "PostgreSQL (primary)" as pg
+note bottom of pg
+  wal_level = logical
+  только добавление replication slot
+  (без изменения кода)
+end note
+
+package "Новый контур (in-scope, 3 мес.)" #LightGreen {
+  [Debezium\nKafka Connect] as dbz
+  queue "Apache Kafka\n(3 брокера, RF=3)" as kafka
+  [Anonymizer /\nPII-masker] as mask
+  database "DWH холдинга\n«Плюс Ритейл»" as dwh
+}
+
+client --> fe
+courier --> fe
+fe --> gw
+gw --> mono
+mono --> pg
+
+pg ..> dbz : logical decoding\n(чтение WAL, без SELECT)
+dbz --> kafka : change events
+kafka --> mask
+mask --> dwh : обезличенные данные\nlag p95 < 5 c
+
+note right of mask
+  152-ФЗ:
+  паспорт / телефон / email
+  маскируются до DWH
+end note
+
+note bottom of dbz
+  Не меняет код монолита,
+  не выполняет SELECT к БД,
+  не блокирует транзакции
+end note
+
+@enduml

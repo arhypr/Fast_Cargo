@@ -1,0 +1,63 @@
+@startuml
+title Fast Cargo — архитектура AS-IS (упрощённо)
+
+skinparam componentStyle rectangle
+
+actor "Клиент\n(B2B/B2C)" as client
+actor "Водитель/курьер" as courier
+
+package "Слой фронт-офиса" {
+  [Личный кабинет\n(React/JS)] as web
+  [Мобильное приложение\n(Flutter)] as mobile
+  [Модуль эквайринга\n(JS SDK/API)] as pay
+}
+
+package "Middleware-слой" {
+  [Интеграционный шлюз\nFastAPI/Uvicorn] as gw
+}
+
+cloud "Банк-эквайер\n(внешняя система)" as bank
+
+package "Бэк-офис: монолит + BFF" {
+  [Модуль «Заказы»] as orders
+  [Модуль «Warehouse»] as wh
+  [Модуль «Доставка»] as del
+  [Модуль «Финансы»] as fin
+}
+
+database "PostgreSQL (единый инстанс)" as pg {
+  [schema operational] as op
+  [schema master_data] as md
+  [schema integration] as integ
+}
+
+client --> web
+courier --> mobile
+web --> gw : REST API\n(Заказы, расчёт)
+mobile --> gw : REST API\n(Координаты, статусы)
+web --> pay
+pay --> bank
+bank --> gw : вебхуки об оплате
+
+gw --> orders : синхронный HTTP
+
+orders --> wh : in-process
+wh --> del : in-process
+del --> fin : in-process
+
+orders --> op : запись транзакций
+wh --> op
+del --> op
+fin --> op
+fin --> op : тяжёлые JOIN\n(блокируют таблицы)
+gw --> integ : запись логов
+
+note right of fin
+  **Антипаттерны:**
+  - Shared Database (SPOF)
+  - Аналитика в OLTP
+  - Раздутый BFF
+  - Хрупкий синхронный шлюз
+end note
+
+@enduml
