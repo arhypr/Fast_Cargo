@@ -1,0 +1,54 @@
+@startuml
+title Карта стейкхолдеров — Fast Cargo × «Плюс Ритейл»
+
+skinparam rectangle {
+  BackgroundColor<<Critical>> #F8CBCB
+  BackgroundColor<<Medium>>   #FFF2B3
+  BackgroundColor<<Low>>      #D5E8D4
+}
+
+rectangle "Высокая власть / Высокий интерес\n(Key Players — Critical)" <<Critical>> {
+  [Директор по ИБ\n«Плюс Ритейл»] as ib
+  [Архитектурный штаб\n«Плюс Ритейл»] as arch
+  [Бизнес-заказчик\n(CEO FC / Директор развития)] as biz
+  [Техлид\nFast Cargo] as techlead
+  [Производственно-\nинфраструктурный\nдепартамент] as infra
+  [Операционный блок\n«Плюс Ритейл»] as ops
+}
+
+rectangle "Высокая власть / Средний интерес\n(Keep Satisfied)" <<Medium>> {
+  [Руководитель ИТ\nFast Cargo] as ithead
+  [Владелец EDI-\nинтеграции холдинга] as edi
+}
+
+rectangle "Средняя власть / Высокий интерес\n(Keep Informed)" <<Medium>> {
+  [Директор по клиентскому\nсервису / Владелец CRM] as crm
+  [Операционный блок /\nАналитика (DWH)] as dwh
+  [Владелец IoT-\nплатформы] as iot
+}
+
+rectangle "Низкая власть / Низкий интерес\n(Monitor)" <<Low>> {
+  [Внешний банк-эквайер] as bank
+  [Торговые сети\nхолдинга] as nets
+}
+
+ib     --> arch : 152-ФЗ, PCI DSS
+arch   --> biz  : TOGAF, обоснование стека
+biz    --> techlead : ROI, масштабируемость ×10
+techlead --> ops : стабильность легаси
+infra  --> iot  : 3000 RPS, retention
+ops    --> edi  : непрерывность, SLA
+crm    --> ib   : доступ к ПДн оператора
+dwh    --> arch : лаг ≤ 5 c
+
+note right of ib
+  Критическое требование:
+  PII Vault + PCI DSS-изоляция
+end note
+
+note bottom of techlead
+  Transition: CDC без изменений
+  кода монолита
+end note
+
+@enduml
