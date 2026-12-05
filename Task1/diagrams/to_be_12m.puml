@@ -1,0 +1,73 @@
+@startuml
+title TO-BE через 12 месяцев — событийно-ориентированная микросервисная архитектура
+
+skinparam componentStyle rectangle
+
+actor "Клиент" as client
+actor "Курьер" as courier
+actor "Оператор CRM" as crmop
+cloud "EDI-шлюз\n(ORDERS/DESADV/INVOIC)" as edi
+cloud "IoT-платформа\nGPS/ГЛОНАСС ≤ 3000 RPS" as iot
+cloud "Банк-эквайер\n(СБП, эквайринг)" as bank
+
+package "API Gateway + канальные BFF" {
+  [Web BFF] as wbff
+  [Mobile BFF] as mbff
+  [CRM/EDI BFF] as cbff
+}
+
+package "Домены (Database-per-Service)" {
+  [Orders Service\n+ orders_db] as osvc
+  [Warehouse Service\n+ wh_db] as wsvc
+  [Delivery Service\n+ del_db] as dsvc
+  [Finance Service\n+ fin_db] as fsvc
+  [PII Vault\n+ pii_db] as pii
+  [Payment Adapter\n(PCI DSS, redirect/widget)] as psa
+  [CRM Omnichannel\n+ crm_db] as crm
+  [EDI Service\n+ edi_db] as edisvc
+  [IoT Ingest\n+ TSDB] as iotsvc
+}
+
+queue "Event Bus (Kafka)\nOutbox + Saga" as bus
+database "DWH холдинга\nlag ≤ 5 c" as dwh
+
+client --> wbff
+client --> mbff
+courier --> mbff
+crmop --> crm
+edi --> edisvc
+iot --> iotsvc
+bank --> psa
+
+wbff --> osvc
+mbff --> dsvc
+cbff --> crm
+
+osvc --> bus
+wsvc --> bus
+dsvc --> bus
+fsvc --> bus
+pii --> bus
+edisvc --> bus
+iotsvc --> bus
+
+bus --> dwh
+
+fsvc ..> psa : платёжные сценарии
+psa --> bus
+
+note right of pii
+  Физически изолированный
+  контур ПДн (152-ФЗ).
+  Внешние системы
+  получают только
+  обезличенные данные.
+end note
+
+note bottom of psa
+  PAN карт не попадает
+  в контур Fast Cargo
+  (PCI DSS)
+end note
+
+@enduml

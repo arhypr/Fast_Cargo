@@ -1,0 +1,53 @@
+@startuml
+title Дерево KPI — от бизнес-цели к технической метрике
+
+skinparam rectangle {
+  BackgroundColor<<Biz>>  #FFE6CC
+  BackgroundColor<<Arch>> #DAE8FC
+  BackgroundColor<<Tech>> #D5E8D4
+  BackgroundColor<<Tool>> #F8CECC
+}
+
+rectangle "Бизнес-цель\nСлияние с «Плюс Ритейл»\nРост выручки ×10" <<Biz>> as goal
+
+rectangle "Масштабируемость\n500 000 отправлений/сутки\n200 RPS на заказы" <<Biz>> as scale
+rectangle "Доступность\n≥ 99.95%\n0% потерь платежей" <<Biz>> as avail
+rectangle "Прозрачность\nDWH ≤ 5 c\nEDI в реальном времени" <<Biz>> as latency
+rectangle "Комплаенс\n152-ФЗ, PCI DSS" <<Biz>> as compl
+
+rectangle "Database-per-Service\nKafka Event Bus\nHPA k8s" <<Arch>> as arch_scale
+rectangle "Multi-AZ, RF=3\nИдемпотентные консьюмеры\nИзолированный Payment Adapter" <<Arch>> as arch_avail
+rectangle "CDC → Kafka → DWH\nOutbox + Saga\nOpenTelemetry" <<Arch>> as arch_lat
+rectangle "PII Vault\nData API + UUID\nRedirect/виджет банка" <<Arch>> as arch_compl
+
+rectangle "RPS Orders ≥ 200\nRPS IoT ≥ 3000\nScale-up ≤ 5 мин" <<Tech>> as tech_scale
+rectangle "SLA 99.95%\nTimeouts = 0%\nMTTR ≤ 30 мин" <<Tech>> as tech_avail
+rectangle "DWH p95 ≤ 5 c\nEDI p95 ≤ 2 c\nConsumer lag p95 ≤ 5 c" <<Tech>> as tech_lat
+rectangle "Masking 100%\nПрямой доступ к pii_db = 0\nPAN вне контура = 100%" <<Tech>> as tech_compl
+
+rectangle "Prometheus/Grafana\nk6/Locust\nk8s metrics" <<Tool>> as tool_scale
+rectangle "Prometheus/Grafana\nBlackbox-пробы\nIncident-management" <<Tool>> as tool_avail
+rectangle "Kafka metrics\nDWH-коннектор\nOpenTelemetry" <<Tool>> as tool_lat
+rectangle "DLP-сканер\naudit-log PostgreSQL\nNetworkPolicy" <<Tool>> as tool_compl
+
+goal --> scale
+goal --> avail
+goal --> latency
+goal --> compl
+
+scale --> arch_scale
+avail --> arch_avail
+latency --> arch_lat
+compl --> arch_compl
+
+arch_scale --> tech_scale
+arch_avail --> tech_avail
+arch_lat --> tech_lat
+arch_compl --> tech_compl
+
+tech_scale --> tool_scale
+tech_avail --> tool_avail
+tech_lat --> tool_lat
+tech_compl --> tool_compl
+
+@enduml
