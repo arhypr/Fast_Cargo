@@ -12,17 +12,19 @@ package "Легаси (изменения запрещены)" #LightGray {
   [Бэк-офис монолит\n(Заказы, Warehouse,\nДоставка, Финансы)] as mono
 }
 
-database "PostgreSQL (primary)" as pg
+database "PostgreSQL 16 (primary)" as pg
 note bottom of pg
   wal_level = logical
-  только добавление replication slot
-  (без изменения кода)
+  replication slot (pgoutput)
+  Debezium читает WAL,
+  НЕ выполняет SELECT к таблицам
 end note
 
 package "Новый контур (in-scope, 3 мес.)" #LightGreen {
-  [Debezium\nKafka Connect] as dbz
-  queue "Apache Kafka\n(3 брокера, RF=3)" as kafka
-  [Anonymizer /\nPII-masker] as mask
+  [Debezium\nKafka Connect\n(pgoutput)] as dbz
+  queue "Kafka topic\ncdc.raw.postgres\n(закрытый)" as raw
+  [PII-masker] as mask
+  queue "Kafka topic\ndwh.masked.status\n(выходной)" as masked
   database "DWH холдинга\n«Плюс Ритейл»" as dwh
 }
 
@@ -33,20 +35,29 @@ gw --> mono
 mono --> pg
 
 pg ..> dbz : logical decoding\n(чтение WAL, без SELECT)
-dbz --> kafka : change events
-kafka --> mask
-mask --> dwh : обезличенные данные\nlag p95 < 5 c
+dbz --> raw : сырые события\n(с PII)
+raw --> mask : только PII-masker\n+ Security-team
+mask --> masked : обезличенные данные
+masked --> dwh : доступность записи\nlag p95 < 5 c\n(от коммита до DWH)
 
 note right of mask
   152-ФЗ:
   паспорт / телефон / email
-  маскируются до DWH
+  маскируются ДО записи
+  в dwh.masked.status
 end note
 
 note bottom of dbz
   Не меняет код монолита,
   не выполняет SELECT к БД,
-  не блокирует транзакции
+  не блокирует транзакции.
+  Работает на primary (PG16).
+end note
+
+note bottom of raw
+  ACL: только PII-masker
+  и Security-team.
+  Граница выгрузки — здесь.
 end note
 
 @enduml
